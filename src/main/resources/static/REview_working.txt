@@ -1,0 +1,75 @@
+================================================================================
+                    1. CREATE REVIEW FLOW (POST /review/create)
+================================================================================
+
+[POSTMAN / CLIENT]
+   │  Sends JSON Body:
+   │  { "proudct_id": 1, "rating": 5, "commet": "Great!" }
+   ▼
+[ReviewController]  -->  @PostMapping("/create")
+   │  @RequestBody JSON ko 'CreateReviewdto' object mein convert karta hai.
+   │  Call: reviewService.createReview(request)
+   ▼
+[ReviewService]
+   │
+   ├─► Step 1: Product Validation & Fetch
+   │     request.getProudct_id() (1) se ProductRepo.findById(1) call hota hai.
+   │     Database se poora 'Product' object (id=1, name="Laptop") nikal kar aata hai.
+   │
+   ├─► Step 2: Entity Mapping (DTO -> Entity)
+   │     Naya 'Review' object banta hai:
+   │       • review.setCommet("Great!")
+   │       • review.setRating(5L)
+   │       • review.setProduct(product)  <-- YAHAN FOREIGN KEY (product_id = 1) LINK HOTI HAI
+   │
+   ├─► Step 3: Save to MySQL
+   │     reviewRepo.save(review) call hota hai.
+   │     MySQL 'review' table mein row insert hoti hai aur AUTO_INCREMENT se
+   │     naya 'review.id' (e.g., 10) generate hokar 'savedReview' mein wapas aata hai.
+   │
+   └─► Step 4: Response Mapping (Entity -> DTO)
+         'GetReviewResponsedto' banta hai aur saara data bhara jaata hai:
+           • dto.setId(savedReview.getId())               --> 10 (Nayi Review ID)
+           • dto.setProductid(savedReview.getProduct().getId()) --> 1 (Product ID)
+           • dto.setProductTitle(product.getName())       --> "Laptop"
+           • dto.setRating(5)
+           • dto.setCommet("Great!")
+   ▼
+[ReviewController]
+   │  ResponseEntity.status(HttpStatus.CREATED).body(dto)
+   ▼
+[POSTMAN / CLIENT]  <-- Receives 201 Created + Final JSON
+
+
+================================================================================
+                2. GET ALL REVIEWS FLOW (GET /review/allReview/{product_id})
+================================================================================
+
+[POSTMAN / CLIENT]
+   │  Hits URL: GET http://localhost:8080/review/allReview/1
+   ▼
+[ReviewController]  -->  @GetMapping("/allReview/{product_id}")
+   │  @PathVariable URL se '1' nikal kar 'product_id' variable mein dalta hai.
+   │  Call: reviewService.getall(product_id)
+   ▼
+[ReviewService]
+   │
+   ├─► Step 1: Fetch Reviews by Foreign Key
+   │     reviewRepo.findByProductId(1) call hota hai.
+   │     MySQL query chalti hai: SELECT * FROM review WHERE product_id = 1;
+   │     Result: List<Review> (us product ke saare reviews milte hain).
+   │
+   └─► Step 2: Loop & Convert Each Entity to DTO
+         Ek khali 'responseList' banti hai.
+         Har 'Review' object par loop chalta hai:
+           • review.getId()                --> dto.setId(...)
+           • review.getProduct().getId()   --> dto.setProductid(1)
+           • review.getProduct().getName() --> dto.setProductTitle("Laptop")
+           • review.getRating()            --> dto.setRating(...)
+           • review.getCommet()            --> dto.setCommet(...)
+         Har DTO ko 'responseList' mein add kiya jaata hai.
+   ▼
+[ReviewController]
+   │  ResponseEntity.ok(dtoList)
+   ▼
+[POSTMAN / CLIENT]  <-- Receives 200 OK + JSON Array [ {...}, {...} ]
