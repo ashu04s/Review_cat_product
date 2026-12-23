@@ -5,6 +5,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @AllArgsConstructor
 @Data
@@ -21,4 +24,11 @@ public class Product {
     @ManyToOne
     @JoinColumn(name = "cat_id")
     private  Category category;
+
+
+
+
+    @ManyToMany(mappedBy = "products")
+    private List<Order> orders = new ArrayList<>();
+
 }
